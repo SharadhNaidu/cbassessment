@@ -7,10 +7,9 @@
     "node": ">=24"
   },
   "scripts": {
-    "dev": "node --watch src/index.ts",
+    "dev": "node --watch --env-file-if-exists=../.env src/index.ts",
     "typecheck": "tsc --noEmit",
-    "build": "tsc",
-    "start": "node dist/index.js",
+    "start": "node --env-file-if-exists=../.env src/index.ts",
     "import": "node src/import.ts",
     "pack": "node src/pack.ts",
     "build:engine": "cargo build --release --target wasm32-unknown-unknown --manifest-path ../engine/Cargo.toml"
