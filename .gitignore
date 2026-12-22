@@ -10,3 +10,4 @@ dist/
 experiments/
 server/data/
 engine/target/
+engine/test/

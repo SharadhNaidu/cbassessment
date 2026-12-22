@@ -1,9 +1,11 @@
+import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { mkdir, readFile, rename, rm } from "node:fs/promises";
 import path from "node:path";
 import { dataDir, databasePath, openDatabase, type Database } from "./db.ts";
 
 const expected = {
+  fileHash: "a3348fae0e3ba4c5a73cdad449f7790f2bff08e69f7414aca7e1ca751b5c3a64",
   columns: ["BillNo", "Outlet_Name", "Order_Datetime", "Group", "Order_Type", "Item", "Price", "Quantity", "Settlement", "Brand"],
   outlets: ["HSR Layout", "Indiranagar", "JP Nagar", "Koramangala", "MG Road", "Whitefield"],
   orderTypes: ["Delivery", "Dine-In", "Takeaway"],
@@ -94,6 +96,8 @@ async function main(): Promise<void> {
     await db.run(`insert into orders select distinct BillNo::integer, Outlet_Name, Order_Datetime::timestamp, Order_Type, Settlement from raw order by 1`);
     await db.run(`insert into order_items select BillNo::integer, Item, Quantity::integer from raw order by 1, 2`);
     await checkTotals(db);
+    const fileHash = createHash("sha256").update(await readFile(source)).digest("hex");
+    if (fileHash !== expected.fileHash) throw new Error("The Excel file is not the original dataset: its fingerprint is different");
     await db.run("checkpoint");
     db.close();
     db = undefined;
