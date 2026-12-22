@@ -11,6 +11,7 @@ pub struct Filter {
     hours: [u8; HOURS],
     search_channels: [u8; CODES],
     search_codes: [u8; CODES],
+    dates: Vec<u8>,
 }
 
 pub struct Engine {
@@ -58,6 +59,7 @@ impl Engine {
                 hours: [1; HOURS],
                 search_channels: [1; CODES],
                 search_codes: [1; CODES],
+                dates: vec![1; days],
             },
             order_day: Vec::with_capacity(orders),
             order_hour: Vec::with_capacity(orders),
@@ -182,7 +184,7 @@ impl Engine {
         for order in self.day_start[from] as usize..self.day_start[last] as usize {
             let channel = self.order_channel[order];
             let hour = self.order_hour[order] as usize;
-            if self.filter.channels[channel as usize] == 0 || self.filter.hours[hour] == 0 {
+            if self.filter.channels[channel as usize] == 0 || self.filter.hours[hour] == 0 || self.filter.dates[self.order_day[order] as usize] == 0 {
                 continue;
             }
             let codes = &self.line_code[self.order_start[order] as usize..self.order_start[order + 1] as usize];
@@ -268,7 +270,7 @@ impl Engine {
                 continue;
             }
             let channel = self.order_channel[order as usize] as usize;
-            if self.filter.channels[channel] == 0 || self.filter.hours[self.order_hour[order as usize] as usize] == 0 {
+            if self.filter.channels[channel] == 0 || self.filter.hours[self.order_hour[order as usize] as usize] == 0 || self.filter.dates[self.order_day[order as usize] as usize] == 0 {
                 continue;
             }
             let bill = self.order_bill[order as usize];
@@ -309,6 +311,7 @@ pub unsafe extern "C" fn pointer(engine: *mut Engine, buffer: u32) -> *mut u8 {
         13 => engine.order_channel.as_mut_ptr(),
         14 => engine.order_bill.as_mut_ptr().cast(),
         15 => engine.order_time.as_mut_ptr().cast(),
+        16 => engine.filter.dates.as_mut_ptr(),
         _ => std::ptr::null_mut(),
     }
 }
