@@ -185,7 +185,10 @@ export const groupLabels: Record<Chart["by"], string> = { day: "Day", week: "Wee
 
 export const isMoney = (measure: Measure) => measure === "sales" || measure === "average";
 export const showExact = (measure: Measure, value: number | null) => (value === null ? "No data" : isMoney(measure) ? rupees(value) : value % 1 ? rate(value) : count(value));
-export const showShort = (measure: Measure, value: number) => (isMoney(measure) ? shortRupees(value) : value >= 99_950 ? shortRupees(value).slice(1) : count(value));
+export function showShort(measure: Measure, value: number): string {
+  if (value >= 10) return isMoney(measure) ? shortRupees(value) : shortRupees(value).slice(1);
+  return `${isMoney(measure) ? "₹" : ""}${Number(value.toPrecision(3))}`;
+}
 
 export function nameGroup(manifest: Manifest, chart: Chart, key: string): string {
   const { by, filter } = chart;
