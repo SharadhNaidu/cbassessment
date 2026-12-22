@@ -1,0 +1,26 @@
+{
+  "name": "cb-dashboard-site",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "vite",
+    "typecheck": "tsc --noEmit",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "preact": "11.3.0"
+  },
+  "devDependencies": {
+    "@babel/core": "^7.28.0",
+    "@preact/preset-vite": "2.10.6",
+    "@types/node": "^26.6.12",
+    "preact-render-to-string": "^6.7.0",
+    "typescript": "^7.1.2",
+    "vite": "8.4.5"
+  }
+}
