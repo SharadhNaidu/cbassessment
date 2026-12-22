@@ -4,3 +4,8 @@
 *.xlsx
 CLAUDE.md
 .env
+!README.md
+node_modules/
+dist/
+experiments/
+server/data/
