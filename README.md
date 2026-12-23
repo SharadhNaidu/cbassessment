@@ -16,6 +16,18 @@ i took one excel file with 300,000 rows and turned it into a dashboard where eve
 - answers typed questions like "which outlet sells the most wraps?"
 - works on phones, and keeps your filters in the link so you can share a view
 
+## tech stack
+
+| part | what i used |
+|---|---|
+| frontend | preact, typescript, vite, plain css, my own charts |
+| engine | rust, webassembly |
+| backend | node, express, typescript |
+| database | duckdb, sql |
+| data files | my own packed format, brotli |
+| ai | deepseek, with sarvam as backup |
+| hosting | aws ec2, systemd, cloudflare tunnel |
+
 ## how it works
 
 ![how the browser, the server and the ai work together](docs/architecture.png)
