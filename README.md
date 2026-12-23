@@ -80,4 +80,4 @@ the phone numbers come from chrome with the processor slowed 4 times and a 9 mbp
 | my own packed files | smaller than parquet and quick to open | i had to write and test the format myself |
 | rust and webassembly | about 14 times faster than the next best option in the test above | one more language in the project |
 | preact, with my own charts | 5 kb in my test, against 62 kb for react | i had to build the charts by hand |
-| deepseek, with sarvam arena planned | deepseek is quick and cheap, and it only has to write a plan. i may use both later | needs an outside service, so there is a fallback |
+| deepseek, with sarvam as backup | quick and cheap, and it only has to write a plan. if deepseek fails or runs out of credits, sarvam answers instead | needs outside services, so simple questions also work without them |

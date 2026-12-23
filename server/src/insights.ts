@@ -5,7 +5,8 @@ import express, { Router, type Request, type Response, type NextFunction } from 
 import { createEngine, InvalidChart, menuCategories, readChart, readFilter, tidyChart, type Chart, type Filter, type Manifest } from "../../engine/client.ts";
 import { factLimit, findMonths, findNames, mentionsRecent, readContext, readFacts } from "../../site/src/story.ts";
 
-type Options = { dataDir: string; enginePath: string; apiKey?: string; apiUrl: string; dailyLimit: number; totalLimit: number };
+type Service = { name: string; url: string; headers: Record<string, string>; settings: Record<string, unknown>; inputPrice: number; outputPrice: number };
+type Options = { dataDir: string; enginePath: string; services: Service[]; dailyLimit: number; totalLimit: number };
 type Usage = { day: string; today: number; total: number };
 type Message = { role: "system" | "user" | "assistant"; content: string };
 export type Reply =
@@ -16,11 +17,11 @@ export type Reply =
   | { kind: "about"; topic: (typeof topics)[number] }
   | { kind: "cannot"; reason: (typeof reasons)[number] };
 
-const model = "deepseek-flash";
-const inputPrice = 0.3 / 1_000_000;
-const outputPrice = 1.2 / 1_000_000;
 const outputLimit = 900;
 const timeLimit = 7_000;
+const shortRest = 30_000;
+const longRest = 600_000;
+const accountProblems = [401, 402, 403];
 const questionLimit = 300;
 const cacheLimit = 500;
 const visitsPerMinute = 40;
@@ -64,6 +65,13 @@ class Unavailable extends Error {
     this.status = status;
     this.code = code;
   }
+}
+
+export function listServices(deepseekKey?: string, sarvamKey?: string, deepseekUrl = "https://api.deepseek.com", sarvamUrl = "https://api.sarvam.ai/v2"): Service[] {
+  const services: Service[] = [];
+  if (deepseekKey) services.push({ name: "DeepSeek", url: deepseekUrl, headers: { Authorization: `Bearer ${deepseekKey}` }, settings: { model: "deepseek-flash", thinking: { type: "disabled" } }, inputPrice: 0.3 / 1_000_000, outputPrice: 1.2 / 1_000_000 });
+  if (sarvamKey) services.push({ name: "Sarvam", url: sarvamUrl, headers: { "api-subscription-key": sarvamKey }, settings: { model: "deepseekv4.1-flash-1214", reasoning_effort: "none" }, inputPrice: 0.2 / 1_000_000, outputPrice: 0.8 / 1_000_000 });
+  return services;
 }
 
 function createBudget(file: string, dailyLimit: number, totalLimit: number) {
@@ -110,35 +118,54 @@ export async function createInsights(options: Options): Promise<Router> {
   const visits = new Map<string, { minute: number; count: number }>();
   let busyMinute = { minute: 0, count: 0 };
 
-  async function askModel(messages: Message[]): Promise<unknown> {
-    if (!options.apiKey) throw new Unavailable(503, "not_configured");
+  const restingUntil = new Map<string, number>();
+
+  async function askService(service: Service, messages: Message[]): Promise<unknown> {
     const length = messages.reduce((total, message) => total + Buffer.byteLength(message.content), 0);
-    const settle = budget.reserve((length / 2) * inputPrice + outputLimit * outputPrice);
-    let response: globalThis.Response;
+    const settle = budget.reserve((length / 2) * service.inputPrice + outputLimit * service.outputPrice);
+    const rest = (time: number, problem: string) => {
+      restingUntil.set(service.name, Date.now() + time);
+      console.error(`${service.name} ${problem}`);
+      return new Unavailable(503, "ai_unavailable");
+    };
+    let body: { choices?: { message?: { content?: string } }[]; usage?: { prompt_tokens?: number; completion_tokens?: number } };
     try {
-      response = await fetch(`${options.apiUrl}/chat/completions`, {
+      const response = await fetch(`${service.url}/chat/completions`, {
         method: "POST",
         signal: AbortSignal.timeout(timeLimit),
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${options.apiKey}` },
-        body: JSON.stringify({ model, messages, temperature: 0, max_tokens: outputLimit, thinking: { type: "disabled" }, response_format: { type: "json_object" } }),
+        headers: { "Content-Type": "application/json", ...service.headers },
+        body: JSON.stringify({ ...service.settings, messages, temperature: 0, max_tokens: outputLimit, response_format: { type: "json_object" } }),
       });
       if (!response.ok) {
         settle(0);
-        console.error(`DeepSeek answered ${response.status}`);
-        throw new Unavailable(503, "ai_unavailable");
+        throw rest(accountProblems.includes(response.status) ? longRest : shortRest, `answered ${response.status}`);
       }
-      const body = (await response.json()) as { choices?: { message?: { content?: string } }[]; usage?: { prompt_tokens?: number; completion_tokens?: number } };
-      if (Number.isFinite(body.usage?.prompt_tokens) && Number.isFinite(body.usage?.completion_tokens)) settle(body.usage!.prompt_tokens! * inputPrice + body.usage!.completion_tokens! * outputPrice);
-      try {
-        return JSON.parse(body.choices?.[0]?.message?.content ?? "");
-      } catch {
-        return undefined;
-      }
+      body = (await response.json()) as typeof body;
     } catch (error) {
       if (error instanceof Unavailable) throw error;
-      console.error(`DeepSeek could not be reached: ${error instanceof Error ? error.name : "unknown"}`);
-      throw new Unavailable(503, "ai_unavailable");
+      throw rest(shortRest, `could not be reached: ${error instanceof Error ? error.name : "unknown"}`);
     }
+    if (Number.isFinite(body.usage?.prompt_tokens) && Number.isFinite(body.usage?.completion_tokens)) settle(body.usage!.prompt_tokens! * service.inputPrice + body.usage!.completion_tokens! * service.outputPrice);
+    try {
+      return JSON.parse(body.choices?.[0]?.message?.content ?? "");
+    } catch {
+      return undefined;
+    }
+  }
+
+  async function askModel(messages: Message[]): Promise<unknown> {
+    if (!options.services.length) throw new Unavailable(503, "not_configured");
+    const rested = options.services.filter((service) => (restingUntil.get(service.name) ?? 0) <= Date.now());
+    let problem: unknown;
+    for (const service of rested.length ? rested : options.services) {
+      try {
+        return await askService(service, messages);
+      } catch (error) {
+        if (!(error instanceof Unavailable) || error.code !== "ai_unavailable") throw error;
+        problem = error;
+      }
+    }
+    throw problem;
   }
 
   function remember<T>(key: string, make: () => Promise<T>): Promise<T> {

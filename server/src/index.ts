@@ -1,6 +1,6 @@
 import path from "node:path";
 import express from "express";
-import { createInsights } from "./insights.ts";
+import { createInsights, listServices } from "./insights.ts";
 
 const port = Number(process.env.PORT ?? 3000);
 const root = path.resolve(import.meta.dirname, "../..");
@@ -21,8 +21,7 @@ app.use(
   await createInsights({
     dataDir,
     enginePath: path.resolve(process.env.ENGINE_PATH ?? path.join(root, "engine/target/wasm32-unknown-unknown/release/engine.wasm")),
-    apiKey: process.env.DEEPSEEK_API_KEY,
-    apiUrl: process.env.DEEPSEEK_URL ?? "https://api.deepseek.com",
+    services: listServices(process.env.DEEPSEEK_API_KEY, process.env.SARVAM_API_KEY, process.env.DEEPSEEK_URL, process.env.SARVAM_URL),
     dailyLimit: Number(process.env.AI_DAILY_LIMIT ?? 0.08),
     totalLimit: Number(process.env.AI_TOTAL_LIMIT ?? 0.5),
   }),
