@@ -4,7 +4,7 @@ live at **https://cb.sharadh.blog**
 
 i took one excel file with 300,000 rows and turned it into a dashboard where every tap answers in milliseconds. you can filter it, read it in plain words, or just ask it a question.
 
-![the dashboard on desktop and phone, with the main results](docs/overview.png)
+![the dashboard charts on desktop and phone](docs/overview.png)
 
 ## what it does
 
@@ -18,7 +18,7 @@ i took one excel file with 300,000 rows and turned it into a dashboard where eve
 
 ## how it works
 
-![the full architecture in three steps](docs/architecture.png)
+![how the browser, the server and the ai work together](docs/architecture.png)
 
 most dashboards ask a server for new numbers on every click. i did not want that wait. so i send the whole year of data to the browser once, in a very small file, and the browser does the maths from there. the server is only needed to load the page and to talk to the ai.
 
@@ -81,50 +81,3 @@ the phone numbers come from chrome with the processor slowed 4 times and a 9 mbp
 | rust and webassembly | about 14 times faster than the next best option in the test above | one more language in the project |
 | preact, with my own charts | 5 kb in my test, against 62 kb for react | i had to build the charts by hand |
 | deepseek | quick and cheap, and it only has to write a plan | needs an outside service, so there is a fallback |
-
-## what i assumed
-
-- prices are in rupees, because the file does not say
-- one bill number is one order
-- the data does not change, so the import accepts only this exact file. new data means updating the expected values in `server/src/import.ts`
-- cash, card and coupon are one option in the file, so they cannot be separated
-
-## run it yourself
-
-you need node 24 or newer, rust, and the original `data.xlsx`. the file is not in this repository.
-
-```bash
-git clone https://github.com/SharadhNaidu/cbassessment
-cd cbassessment
-rustup target add wasm32-unknown-unknown
-
-mkdir -p server/data
-cp /path/to/data.xlsx server/data/data.xlsx
-
-npm ci --prefix server
-npm ci --prefix site
-
-npm run --prefix server import
-npm run --prefix server pack
-npm run --prefix server build:engine
-npm run --prefix site build
-npm start --prefix server
-```
-
-then open http://localhost:3000
-
-for the ai, add your key to a `.env` file in the main folder. everything else works without it.
-
-```
-DEEPSEEK_API_KEY=your_key
-```
-
-## where things are
-
-| folder | what is inside |
-|---|---|
-| `server/db` | the database schema |
-| `server/src` | import, packing, the web server and the ai routes |
-| `engine` | the rust engine and the code that connects it to the browser |
-| `site` | the dashboard |
-| `docs` | the images on this page |
